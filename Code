@@ -1,0 +1,90 @@
+"""
+main.py
+-------
+This is the entry point of the game.
+Run this file to play:  python main.py
+
+It handles:
+- Welcoming the player
+- Collecting player names (or generating random ones)
+- Starting the Game
+- Offering a replay after the game ends
+"""
+
+from game import Game
+from utils import print_color, ask_yes_no
+
+
+def get_player_names():
+    """
+    Asks the user whether they want to type in 10 player names,
+    or let the game generate random ones automatically.
+    """
+    use_custom_names = ask_yes_no("Do you want to enter 10 custom player names?")
+
+    if not use_custom_names:
+        return None  # Game() will generate random names for us
+
+    names = []
+    print("\nEnter exactly 10 player names, one at a time.")
+    while len(names) < 10:
+        name = input(f"Player {len(names) + 1} name: ").strip()
+
+        if name == "":
+            print("Name can't be empty. Try again.")
+            continue
+
+        if name in names:
+            print("That name is already taken. Choose a different one.")
+            continue
+
+        names.append(name)
+
+    return names
+
+
+def print_welcome_banner():
+    print_color("=" * 40, "cyan")
+    print_color("      🕵️  WELCOME TO MAFIA GAME  🕵️", "cyan")
+    print_color("=" * 40, "cyan")
+    print(
+        "\n10 players. 5 Villagers, 3 Mafia, 1 Police, 1 Doctor.\n"
+        "Roles are assigned randomly and kept secret.\n"
+        "Survive the night. Find the Mafia. Good luck!\n"
+    )
+
+
+def print_rules():
+    print_color("\n--- HOW TO PLAY ---", "yellow")
+    print(
+        "Each round has a Night Phase and a Day Phase:\n"
+        "  🌙 Night: The Mafia secretly pick someone to eliminate,\n"
+        "     the Doctor secretly picks someone to protect, and the\n"
+        "     Police secretly investigate one player.\n"
+        "  ☀️  Day: The results are announced, and all living players\n"
+        "     vote on someone to eliminate.\n\n"
+        "Town wins if all Mafia are eliminated.\n"
+        "Mafia wins if they equal or outnumber the Town.\n"
+    )
+
+
+def main():
+    """Runs the game and handles the replay loop."""
+    print_welcome_banner()
+    print_rules()
+
+    keep_playing = True
+    while keep_playing:
+        player_names = get_player_names()
+        game = Game(player_names)
+        game.play()
+
+        keep_playing = ask_yes_no("\nWould you like to play again?")
+
+    print_color("\nThanks for playing Mafia Game! 👋", "cyan")
+
+
+# This makes sure main() only runs when this file is executed directly,
+# not when it's imported somewhere else.
+if __name__ == "__main__":
+    main()
