@@ -1,0 +1,175 @@
+# 📚 Technical Documentation
+
+This document describes the internal structure of the Mafia Game codebase:
+the classes, methods, and how the files connect. For install/run
+instructions and game rules, see [README.md](README.md).
+
+---
+
+## Architecture Overview
+
+```
+main.py
+  │
+  ▼
+game.py  (Game class - controls the whole game loop)
+  │
+  ├── player.py  (Player - base class)
+  │
+  ├── roles.py   (Villager, Mafia, Doctor, Police - inherit from Player)
+  │
+  └── utils.py   (helper functions used by game.py, roles.py, main.py)
+```
+
+- `main.py` is the only file meant to be run directly. It builds a `Game`
+  object and calls `.play()`.
+- `game.py` contains all the game *flow* logic (night → day → win check).
+- `player.py` / `roles.py` contain the *data and abilities* of each player.
+- `utils.py` has no game knowledge at all — it's just reusable helpers
+  (input handling, colored printing, random names).
+
+This separation means you could build a GUI later by writing a new
+front-end that imports `Game` from `game.py` and calls the same methods,
+without touching the game logic itself.
+
+---
+
+## `player.py`
+
+### `class Player`
+Base class every role inherits from.
+
+| Member | Type | Description |
+|---|---|---|
+| `name` | `str` | Display name |
+| `is_alive` | `bool` | `True` until the player is eliminated |
+| `role_name` | `str` | Human-readable role, e.g. `"Mafia"` |
+| `is_mafia` | `bool` | Used for win checks and Police results |
+
+| Method | Returns | Description |
+|---|---|---|
+| `kill()` | `None` | Sets `is_alive = False` |
+| `__str__()` | `str` | `"Name (Role) - Alive/Dead"` for printing |
+
+---
+
+## `roles.py`
+
+All classes below inherit from `Player` and add role-specific behavior.
+
+### `class Villager(Player)`
+No special ability. Participates in day voting only.
+
+### `class Mafia(Player)`
+`is_mafia = True`.
+
+| Method | Description |
+|---|---|
+| `choose_target(living_players)` | Randomly picks a non-Mafia living player to eliminate. Excludes other Mafia from being targeted. |
+
+### `class Doctor(Player)`
+| Method | Description |
+|---|---|
+| `choose_save(living_players)` | Prompts (via `utils.ask_player_choice`) for a player to protect this round. |
+
+### `class Police(Player)`
+| Method | Description |
+|---|---|
+| `investigate(target)` | Returns a string revealing only whether `target.is_mafia` is `True` or `False`. |
+
+---
+
+## `game.py`
+
+### `class Game`
+Controls setup, turn order, and win detection.
+
+**Class constants**
+```python
+NUM_VILLAGERS = 5
+NUM_MAFIA = 3
+NUM_POLICE = 1
+NUM_DOCTOR = 1
+TOTAL_PLAYERS = 10
+```
+
+**Constructor**
+```python
+Game(player_names=None)
+```
+If `player_names` is `None`, 10 random names are generated. Roles are
+shuffled and assigned immediately.
+
+**Setup methods**
+
+| Method | Returns | Description |
+|---|---|---|
+| `_assign_roles(names)` | `None` | Shuffles the role list and pairs each name with a role class |
+| `get_living_players()` | `list[Player]` | All players where `is_alive == True` |
+| `get_players_by_type(role_class)` | `list[Player]` | Living players matching a given class, e.g. `get_players_by_type(Mafia)` |
+
+**Night phase**
+
+| Method | Returns | Description |
+|---|---|---|
+| `run_night_phase()` | `Player \| None` | Runs Mafia target selection, Doctor save, and Police investigation. Returns the player who died, or `None` if no one died |
+
+**Day phase**
+
+| Method | Returns | Description |
+|---|---|---|
+| `run_day_phase(night_victim)` | `None` | Announces the night's outcome, shows living players, and triggers voting (unless the game already has a winner) |
+| `_show_living_players()` | `None` | Prints the current living player list |
+| `_run_voting()` | `None` | Collects one vote from every living player, eliminates whoever has the most votes (ties broken randomly), and reveals their role |
+
+**Win logic**
+
+| Method | Returns | Description |
+|---|---|---|
+| `check_winner()` | `"Town" \| "Mafia" \| None` | `"Town"` if no Mafia remain; `"Mafia"` if Mafia count ≥ Town count; otherwise `None` |
+
+**Main loop**
+
+| Method | Returns | Description |
+|---|---|---|
+| `play()` | `str` | Runs `run_night_phase()` → `run_day_phase()` → `check_winner()` in a loop until there's a winner, then announces it and returns `"Town"` or `"Mafia"` |
+| `_debug_print_roles()` | `None` | Optional helper to print every player's true role — useful while testing, not called during normal play |
+
+---
+
+## `utils.py`
+
+Pure helper functions with no game-specific knowledge.
+
+| Function | Description |
+|---|---|
+| `print_color(text, color="white")` | Prints colored text via `colorama` if installed, else plain text |
+| `generate_random_names(count)` | Returns `count` unique names from a built-in name pool |
+| `ask_yes_no(question)` | Loops until the user enters `y`/`n`, returns a `bool` |
+| `ask_player_choice(players, exclude=None)` | Shows a numbered list of players (optionally excluding one) and loops until the user enters a valid number, returning the chosen `Player` |
+
+---
+
+## `main.py`
+
+The entry point. Not imported anywhere else — only run directly.
+
+| Function | Description |
+|---|---|
+| `get_player_names()` | Asks whether to use custom names; if yes, collects and validates 10 unique names |
+| `print_welcome_banner()` | Prints the game's title banner |
+| `print_rules()` | Prints a short rules summary before the game starts |
+| `main()` | Ties everything together: shows the banner/rules, builds a `Game`, runs `.play()`, and loops again if the user wants a replay |
+
+---
+
+## Extending the Project
+
+- **Add a new role:** create a new class in `roles.py` that inherits from
+  `Player`, give it any special method it needs, then add it to the role
+  list and count constants in `game.py`'s `Game` class.
+- **Change player count:** update the `NUM_*` constants in `Game` and the
+  logic in `main.py`'s `get_player_names()`.
+- **Build a GUI:** write a new front-end module that imports `Game` and
+  calls `run_night_phase()` / `run_day_phase()` / `check_winner()`
+  directly instead of using `main.py`'s console loop.
